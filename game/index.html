@@ -74,6 +74,11 @@ form .go{position:sticky;bottom:-24px;z-index:1}
 .racing.over .tools{display:none}
 .tool,.ghost{background:rgba(0,0,0,.7);border:1px solid #3b5559;padding:8px 14px;min-height:40px}
 .tool[aria-pressed=true]{border-color:var(--neon);color:var(--neon)}
+.ghost:disabled{color:var(--dim);cursor:wait}
+.tape{position:fixed;left:16px;bottom:16px;display:none;align-items:center;gap:7px;font-size:13px;color:#ff8d8d;background:rgba(0,0,0,.6);padding:5px 10px}
+.tape::before{content:"";width:9px;height:9px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 8px #ff4d4d}
+.taping .tape{display:flex}
+@media (max-width:760px){.tape{left:auto;right:16px;bottom:auto;top:12px}}
 
 .result{position:fixed;right:0;bottom:0;left:0;padding:90px 32px 30px;display:flex;justify-content:flex-end;align-items:flex-end;gap:28px;
   background:linear-gradient(to top,rgba(0,0,0,.92) 45%,rgba(0,0,0,0));animation:rise .5s cubic-bezier(.2,.8,.2,1)}
@@ -101,7 +106,7 @@ form .go{position:sticky;bottom:-24px;z-index:1}
 
 <aside class="dock" id="dock">
   <h1>구슬 복불복</h1>
-  <p class="ver">버전 10</p>
+  <p class="ver">버전 11</p>
   <form id="form">
     <div class="field">
       <label for="names">참가자</label>
@@ -141,6 +146,7 @@ form .go{position:sticky;bottom:-24px;z-index:1}
       <input type="text" id="stake" maxlength="30" autocomplete="off" placeholder="예: 커피 쏘기">
     </div>
     <label class="check"><input type="checkbox" id="shock" checked><span>충격파 켜기<span class="hint">구슬이 가끔 주변 구슬을 밀어내 순위가 더 뒤집힙니다.</span></span></label>
+    <label class="check" id="recordBox"><input type="checkbox" id="record" checked><span>경주 영상 남기기<span class="hint">끝나면 영상 파일로 저장하거나 카카오톡 등으로 보낼 수 있습니다.</span></span></label>
     <button class="go" id="go" type="submit">굴리기</button>
   </form>
   <section class="log" id="log" hidden>
@@ -163,6 +169,8 @@ form .go{position:sticky;bottom:-24px;z-index:1}
     <p class="who" id="who"></p>
     <p class="why" id="why"></p>
     <div class="acts">
+      <button class="ghost" id="clip" type="button" hidden disabled>영상 준비 중…</button>
+      <button class="ghost" id="share" type="button" hidden>영상 보내기</button>
       <button class="ghost" id="edit" type="button">참가자 바꾸기</button>
       <button class="go" id="again" type="button">한 번 더</button>
     </div>
@@ -170,6 +178,7 @@ form .go{position:sticky;bottom:-24px;z-index:1}
   <div class="ball" aria-hidden="true"></div>
 </section>
 <p class="sr" id="live" aria-live="assertive"></p>
+<p class="tape" aria-hidden="true">녹화 중</p>
 
 <script>
 /* SIM-BEGIN : course and physics, no DOM */
@@ -410,7 +419,7 @@ const $=id=>document.getElementById(id), root=document.body;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY='marble-bokbulbok-v1', MAX=100, DT=1/240;
 const FRUIT='사과\n포도\n딸기\n수박\n참외';
-const store={course:'wild',names:FRUIT,per:2,rule:'last',nth:3,stake:'',shock:true,sound:true,log:[]};
+const store={course:'wild',names:FRUIT,per:2,rule:'last',nth:3,stake:'',shock:true,sound:true,record:true,log:[]};
 try{Object.assign(store,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch{}
 /* an earlier example list, left in saved settings, is replaced */
 if([...String(store.names)].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7)===1704687165) store.names=FRUIT;
@@ -446,19 +455,19 @@ function refresh(){
   save(); return !bad;
 }
 function fill(){
-  $('names').value=store.names; $('stake').value=store.stake; $('nth').value=store.nth; $('shock').checked=store.shock;
+  $('names').value=store.names; $('stake').value=store.stake; $('nth').value=store.nth; $('shock').checked=store.shock; $('record').checked=store.record;
   document.querySelector(`[name=rule][value=${store.rule}]`).checked=true; document.querySelector(`[name=course][value=${store.course}]`).checked=true; $('sound').setAttribute('aria-pressed',store.sound); drawLog();
 }
 function start(){
-  phase='setup'; if(!refresh()) return;
+  tape.drop(); phase='setup'; if(!refresh()) return;
   const r=roster();
   sim=new Sim(shuffle(r.marbles),{course:store.course,shock:store.shock,on:happen}); calls=[]; shake=0;
   total=r.marbles.length; target=targetRank(total); winner=null; slowLeft=5; acc=0; confetti=[]; phase='race';
   root.classList.add('racing'); root.classList.remove('over'); $('dock').inert=true; $('result').hidden=true; $('live').textContent='';
-  document.activeElement?.blur(); wakeAudio('launch');
+  document.activeElement?.blur(); wakeAudio('launch'); tape.begin();
 }
 function toSetup(){
-  phase='setup'; winner=null; confetti=[]; peek=null; root.classList.remove('racing','over'); $('dock').inert=false; $('result').hidden=true; refresh(); drawLog(); $('go').focus({preventScroll:true});
+  tape.drop(); phase='setup'; winner=null; confetti=[]; peek=null; root.classList.remove('racing','over'); $('dock').inert=false; $('result').hidden=true; refresh(); drawLog(); $('go').focus({preventScroll:true});
 }
 function finish(m){
   winner=m; phase='over'; decided=performance.now();
@@ -500,6 +509,7 @@ function synth(ac){
   const trim=gain(.8/4), cap=ac.createWaveShaper(), curve=new Float32Array(4097);
   for(let i=0;i<4097;i++){ const x=(i/2048-1)*4, a=Math.abs(x); curve[i]=Math.sign(x)*(a<.6?a:.6+.36*Math.tanh((a-.6)/.36)); }
   cap.curve=curve; master.connect(comp).connect(trim).connect(cap).connect(ac.destination);
+  const tap=ac.createMediaStreamDestination?.(); if(tap) cap.connect(tap);
   /* a dark metallic hall and a ping-pong echo shared by all effects */
   const hall=ac.createConvolver(), ir=ac.createBuffer(2,rate*1.9,rate);
   for(let c=0;c<2;c++){ const d=ir.getChannelData(c); let low=0; for(let i=0;i<d.length;i++){ const u=i/d.length; low+=((Math.random()*2-1)-low)*(.75-.6*u); d[i]=low*Math.pow(1-u,3.2)*(1+.35*Math.sin(i*.031*(c+1))); } }
@@ -559,7 +569,7 @@ function synth(ac){
     click(){ osc(bus(0,1,.1,.2),{type:'square',a:1250,b:1900,len:.04,peak:.05}); }
   };
   for(const k in LEVEL){ const f=fx[k]; fx[k]=(...a)=>{ level=LEVEL[k]; f(...a); }; }
-  fx.ac=ac; return fx;
+  fx.ac=ac; fx.tap=tap; return fx;
 }
 let snd=null, beatAt=0; const heard={};
 function wakeAudio(then){ if(!store.sound) return; try{ snd??=synth(new AudioContext()); snd.ac.resume().then(()=>{if(then&&store.sound)snd[then]();}).catch(()=>{}); }catch{} }
@@ -677,6 +687,62 @@ function draw(dt){
   cx.globalAlpha=1; confetti=confetti.filter(c=>c.life>0&&c.y<H+400);
 }
 
+/* ---------- race video: the canvas is copied to a smaller one each frame and recorded with the sound.
+   The result card is HTML, so the copy paints its own card for the last seconds ---------- */
+const tape=(()=>{
+  const can=!!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream);
+  const kinds=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  let rec=null, rc=null, rx=null, file=null, url='';
+  const even=n=>Math.max(2,Math.round(n/2)*2);
+  function card(){
+    const w=rc.width, h=rc.height, k=Math.min(w,h)/560, m=winner; if(!m) return;
+    const g=rx.createLinearGradient(0,h,0,h*.45); g.addColorStop(0,'rgba(0,0,0,.92)'); g.addColorStop(.55,'rgba(0,0,0,.85)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    rx.fillStyle=g; rx.fillRect(0,h*.45,w,h*.55);
+    const ball=Math.min(150*k,w*.18), bx=w-24*k-ball/2, by=h-30*k-ball/2, right=bx-ball/2-22*k;
+    rx.save(); rx.shadowColor=m.color; rx.shadowBlur=40*k; rx.fillStyle=m.color; rx.beginPath(); rx.arc(bx,by,ball/2,0,TAU); rx.fill(); rx.restore();
+    rx.textAlign='right'; rx.textBaseline='alphabetic';
+    const why=$('why').textContent, what=$('what').textContent, who=m.name;
+    rx.font=`400 ${16*k}px "IBM Plex Sans KR","Malgun Gothic",sans-serif`; rx.fillStyle='#8fa9ac'; rx.fillText(why,right,h-34*k);
+    let big=Math.min(110*k,(right-20*k)/Math.max(1,[...who].length)*1.05);
+    rx.font=`400 ${big}px Gugi,"IBM Plex Sans KR","Malgun Gothic",sans-serif`; rx.fillStyle=m.color; rx.fillText(who,right,h-58*k);
+    rx.font=`600 ${24*k}px "IBM Plex Sans KR","Malgun Gothic",sans-serif`; rx.fillStyle='#f2ffff'; rx.fillText(what,right,h-58*k-big*1.02);
+  }
+  function stamp(){ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; }
+  function show(state){
+    const c=$('clip'), s=$('share');
+    if(state==='off'){ c.hidden=s.hidden=true; return; }
+    c.hidden=false;
+    if(state==='wait'){ c.disabled=true; c.textContent='영상 준비 중…'; s.hidden=true; return; }
+    c.disabled=false; c.textContent=`영상 저장 (${(file.size/1048576).toFixed(1)}MB)`;
+    s.hidden=!(navigator.canShare&&navigator.canShare({files:[file]}));
+  }
+  return {
+    can,
+    begin(){
+      this.drop(); if(!can||!store.record) return;
+      const big=Math.max(W,H), sc=Math.min(1,1280/big); rc=document.createElement('canvas'); rc.width=even(W*sc); rc.height=even(H*sc); rx=rc.getContext('2d');
+      rx.fillStyle='#000'; rx.fillRect(0,0,rc.width,rc.height);
+      const stream=rc.captureStream(30); if(snd?.tap) for(const t of snd.tap.stream.getAudioTracks()) stream.addTrack(t);
+      const mime=kinds.find(t=>MediaRecorder.isTypeSupported?.(t))||'';
+      try{ rec=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:1000000,audioBitsPerSecond:96000}); }catch{ rec=null; return; }
+      const parts=[]; rec.keep=false;
+      rec.ondataavailable=e=>{ if(e.data&&e.data.size) parts.push(e.data); };
+      const me=rec; rec.onstop=()=>{ const r=me; for(const t of r.stream.getVideoTracks()) t.stop();
+        if(!r.keep||!parts.length||rec) return; const type=(r.mimeType||parts[0].type||'video/webm').split(';')[0], ext=type.includes('mp4')?'mp4':'webm';
+        file=new File(parts,`구슬복불복-${stamp()}.${ext}`,{type}); if(phase==='over') show('ready'); };
+      rec.start(1000); root.classList.add('taping');
+    },
+    frame(){
+      if(!rec||rec.state!=='recording') return;
+      rx.drawImage(cv,0,0,rc.width,rc.height);
+      if(phase==='over'){ if($('clip').hidden) show('wait'); card(); if(performance.now()-decided>6500){ const r=rec; r.keep=true; rec=null; r.stop(); root.classList.remove("taping"); } }
+    },
+    drop(){ file=null; if(url){URL.revokeObjectURL(url);url='';} if(rec&&rec.state!=='inactive') rec.stop(); rec=null; root.classList.remove('taping'); show('off'); },
+    save(){ if(!file) return; if(url) URL.revokeObjectURL(url); url=URL.createObjectURL(file); const a=document.createElement('a'); a.href=url; a.download=file.name; document.body.append(a); a.click(); a.remove(); },
+    send(){ if(!file) return; navigator.share({files:[file],title:'구슬 복불복',text:`${$('what').textContent}: ${winner?.name||''}`}).catch(()=>{}); }
+  };
+})();
+
 /* ---------- loop ---------- */
 function advance(dt){
   if(phase==='setup'){ if(dt) sim.animate(dt); return; }
@@ -689,7 +755,7 @@ function advance(dt){
       else if(d>=target) finish(sim.done[target-1]); } }
 }
 let prev=0;
-function loop(now){ const dt=Math.min(.05,(now-prev)/1000||0); prev=now; advance(dt); draw(dt); hush(); requestAnimationFrame(loop); }
+function loop(now){ const dt=Math.min(.05,(now-prev)/1000||0); prev=now; advance(dt); draw(dt); tape.frame(); hush(); requestAnimationFrame(loop); }
 
 /* ---------- controls ---------- */
 $('form').addEventListener('submit',e=>{e.preventDefault();start();});
@@ -702,6 +768,9 @@ document.querySelectorAll('[name=course]').forEach(r=>r.onchange=()=>{store.cour
 $('nth').addEventListener('input',e=>{store.nth=Math.max(1,parseInt(e.target.value)||1);save();});
 $('nth').addEventListener('blur',e=>{store.nth=Math.min(store.nth,roster().total||1);e.target.value=store.nth;save();});
 $('shock').onchange=e=>{store.shock=e.target.checked;refresh();};
+$('record').onchange=e=>{store.record=e.target.checked;save();};
+if(!tape.can) $('recordBox').hidden=true;
+$('clip').onclick=()=>tape.save(); $('share').onclick=()=>tape.send();
 $('fast').onclick=e=>{speed=speed===1?2:1;e.currentTarget.setAttribute('aria-pressed',speed===2);};
 $('sound').onclick=e=>{store.sound=!store.sound;e.currentTarget.setAttribute('aria-pressed',store.sound);wakeAudio('click');save();};
 $('full').onclick=()=>{ (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch?.(()=>{}); };
