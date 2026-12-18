@@ -101,7 +101,7 @@ form .go{position:sticky;bottom:-24px;z-index:1}
 
 <aside class="dock" id="dock">
   <h1>구슬 복불복</h1>
-  <p class="ver">버전 9</p>
+  <p class="ver">버전 10</p>
   <form id="form">
     <div class="field">
       <label for="names">참가자</label>
@@ -226,10 +226,12 @@ const COURSES={
     /* below the split: a turning drum with three gaps and a bumper inside, like a lottery machine */
     for(let i=0;i<9;i++) if(i%3) c.bar(15.3,57.5,.9,.12,0,{move:(b,t)=>{const a=t*.95+i*TAU/9; b.x=15.3+Math.cos(a)*2.5; b.y=57.5+Math.sin(a)*2.5; b.a=a+Math.PI/2;}});
     c.ball(15.3,57.5,.5,6.5);
-    /* 2: bumper hall around a hole, then two windmills */
-    for(const [x,y,r] of [[6,82,.8],[13,81.6,.8],[20,82,.8],[3.9,86.5,.7],[9.2,86,.8],[16.8,86,.8],[22.1,86.5,.7],[6.4,91,.8],[19.6,91,.8]]) c.ball(x,y,r,8.5);
+    /* 2: bumper hall. Eight bumpers circle the hole on a wide oval, three guard it on a tight ring turning the other way, then two windmills */
+    c.orbits=[{x:13,y:89.8,ax:9,ay:5},{x:13,y:89.8,ax:3,ay:3}];
+    for(let i=0;i<8;i++) c.ball(13,84,.8,8.5,{move:(b,t)=>{const a=t*.5+i*TAU/8; b.x=13+Math.cos(a)*9; b.y=89.8+Math.sin(a)*5;}});
+    for(let i=0;i<3;i++) c.ball(13,87,.6,8.5,{move:(b,t)=>{const a=-t*1.1+i*TAU/3; b.x=13+Math.cos(a)*3; b.y=89.8+Math.sin(a)*3;}});
     c.hole(13,89.8,.6,4.3,78,['a','c','c']);
-    for(const [x,s] of [[8,2.3],[18,-2.3]]) for(const a of [0,Math.PI/2]) c.bar(x,95.6,1.7,.12,a,{spin:s});
+    for(const [x,s] of [[8,2.3],[18,-2.3]]) for(const a of [0,Math.PI/2]) c.bar(x,97.2,1.7,.12,a,{spin:s});
     /* 3: three lanes. Left: fast boost straight at a hole. Middle: sliding floors. Right: slow, safe ramps */
     c.zones.push({x0:2.2,x1:8,y0:103,y1:112,ax:0,ay:20,on:()=>1});
     c.ball(3.3,114.8,.5,6); c.ball(6.9,114.8,.5,6);
@@ -619,6 +621,7 @@ function course(map,z=1,y0=-1e9,y1=1e9){
     if(!map){cx.fillStyle=pink?'rgba(255,79,154,.13)':fine?'rgba(22,244,244,.07)':'rgba(22,244,244,.13)';for(let g=.27;g>.02;g*=fine&&!pink?.78:.6)cx.fillRect(-b.hw-g,-b.hh-g,2*(b.hw+g),2*(b.hh+g));}
     cx.fillStyle=pink?HOT:'#16f4f4';cx.fillRect(-b.hw,-b.hh,2*b.hw,2*b.hh);cx.restore();
     if(b.flip&&!map){ cx.fillStyle='#ffd3e5'; cx.beginPath(); cx.arc(b.px,b.py,.24,0,7); cx.fill(); } }
+  if(!map) for(const o of C.orbits||[]){ if(!see(o.y,o.ay+1)) continue; cx.strokeStyle='rgba(255,79,154,.22)'; cx.lineWidth=.06; cx.setLineDash([.3,.35]); cx.beginPath(); cx.ellipse(o.x,o.y,o.ax,o.ay,0,0,TAU); cx.stroke(); cx.setLineDash([]); }
   for(const b of C.balls){ if(!see(b.y,b.r+1)) continue; const hit=Math.max(0,b.hot)/.18, r=b.r*(1+hit*.16);
     if(map){ cx.fillStyle=HOT; cx.beginPath(); cx.arc(b.x,b.y,r,0,7); cx.fill(); continue; }
     cx.fillStyle=`rgba(255,79,154,${.1+hit*.2})`; for(const g of [.5,.34,.2,.1]){cx.beginPath();cx.arc(b.x,b.y,r+g,0,7);cx.fill();}
