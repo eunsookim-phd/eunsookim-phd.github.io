@@ -129,8 +129,8 @@ textarea,input[type=text],input[type=number]{background:rgba(5,6,20,.7);border-r
 
 <aside class="dock" id="dock">
   <h1>구슬 복불복</h1>
-  <p class="ver">버전 16</p>
-  <form id="form">
+  <p class="ver">버전 17</p>
+  <form id="form" novalidate><!-- the game checks the entries itself; a hidden field must never block the start -->
     <div class="field">
       <label for="names">참가자</label>
       <textarea id="names" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="한 줄에 한 명씩 적어주세요"></textarea>
