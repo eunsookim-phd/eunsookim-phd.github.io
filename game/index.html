@@ -7,13 +7,13 @@
 <title>구슬 복불복</title>
 <meta name="description" content="이름이 붙은 구슬을 우주 코스에 굴려 당첨자를 뽑는 복불복 게임. 블랙홀, 행성 범퍼, 웜홀, 소행성 망치, 점프대, 셔터가 있는 긴 코스와 짧은 기본 코스를 고를 수 있다. 참가자와 구슬 수, 당첨 순위를 정하고 시작하면 실시간 순위와 중계 자막이 나온다. 마블 룰렛, 구슬 룰렛, 핀볼, 제비뽑기, 커피 내기, marble roulette, random picker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gugi&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbit&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <style>
 /* Layout: the course fills the window; setup docks beside it (right on wide, below on phones) and leaves when the race starts. */
 :root{
   color-scheme:dark;
   --void:#070a1c; --panel:rgba(12,12,34,.8); --line:#343a78; --tube:#dfe2ff; --neon:#ffb46b; --dim:#9096c8; --warn:#ff9a86; --on:#140a04; --veil:6,6,22;
-  --display:"Gugi","IBM Plex Sans KR","Malgun Gothic",sans-serif;
+  --display:"Orbit","IBM Plex Sans KR","Malgun Gothic",sans-serif;
   --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --dock:384px;
 }
@@ -129,7 +129,7 @@ textarea,input[type=text],input[type=number]{background:rgba(5,6,20,.7);border-r
 
 <aside class="dock" id="dock">
   <h1>구슬 복불복</h1>
-  <p class="ver">버전 14</p>
+  <p class="ver">버전 15</p>
   <form id="form">
     <div class="field">
       <label for="names">참가자</label>
@@ -229,14 +229,14 @@ function blank(goal,left,right,islands){
 }
 /* pieces both courses share: the pegs, the slats and turning paddles, and the pins and paddle before the goal */
 function headPieces(c){
-  for(const y of [27,28.9,30.8]) for(const x of [12,14.9]) c.bar(x,y,.2,.2,Math.PI/6);
+  for(const y of [27,28.9,30.8]) for(const x of [12,14.9]) c.bar(x,y,.36,.36,Math.PI/6);
   for(let i=0;i<8;i++){ c.bar(9+i*1.84,64.2,.58,.12,Math.PI/3); c.bar(9+i*1.84,66.7,.58,.12,-Math.PI/3); }
   for(let i=0;i<5;i++){ const s=i%2?-1:1; c.bar(7.7+i*3.86,72.4,1.8,.12,s*.7,{spin:s*2.4}); }
 }
 function tailPieces(c){
   const g=c.goal-DROP;
-  for(const y of [g-17.9,g-12.1]) for(let i=0;i<5;i++) c.bar(9.1+i*3.15,y,.27,.27,Math.PI/4);
-  for(let i=0;i<4;i++) c.bar(10.67+i*3.15,g-15,.27,.27,Math.PI/4);
+  for(const y of [g-17.9,g-12.1]) for(let i=0;i<5;i++) c.bar(9.1+i*3.15,y,.48,.48,Math.PI/4);
+  for(let i=0;i<4;i++) c.bar(10.67+i*3.15,g-15,.48,.48,Math.PI/4);
   /* two paddles at the neck, one from each side, both turning so the blade in the neck throws marbles back up */
   c.gates=[c.bar(13.4,g-3.5,2,.15,0,{spin:-1.9}),c.bar(16.6,g+0.4,2,.15,Math.PI/2,{spin:1.9})];
 }
@@ -290,7 +290,7 @@ const COURSES={
     for(const x of [8.2,13,17.8]) c.bar(x,143.6,1,.14,0,{kick:12});
     /* 5: the big hole, with side winds that take turns blowing towards it */
     c.hole(13,157,.95,7.4,90,['c','d','e']);
-    for(const [x,y] of [[8.6,152.6],[17.4,152.6],[7.5,161.6],[18.5,161.6]]) c.bar(x,y,.3,.3,Math.PI/4);
+    for(const [x,y] of [[8.6,152.6],[17.4,152.6],[7.5,161.6],[18.5,161.6]]) c.bar(x,y,.45,.45,Math.PI/4);
     c.ball(13,165.4,.8,8);
     c.zones.push({x0:1.7,x1:8,y0:152.5,y1:163,ax:70,ay:-12,on:t=>Math.sin(t*1.25)>.2?1:0});
     c.zones.push({x0:18,x1:24.3,y0:152.5,y1:163,ax:-70,ay:-12,on:t=>Math.sin(t*1.25)<-.2?1:0});
@@ -671,7 +671,7 @@ const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
 function rr(x,y,w,h,r){ cx.beginPath(); if(cx.roundRect) cx.roundRect(x,y,w,h,Math.max(0,Math.min(r,w/2,h/2))); else cx.rect(x,y,w,h); }
 /* looks: every colour, line and font the canvas uses. The physics never reads this */
 const TH={key:'s',label:'우주',light:false,layout:'bar',bg:'#070a1c',ink:'#eef0ff',dim:'#9096c8',panel:'rgba(12,12,34,.78)',line:'rgba(130,140,255,.45)',accent:'#ffb46b',hot:'#ff7a59',veil:'6,6,22',
-  exit:'#cfe0ff',zone:'#7fe0ff',orbit:'rgba(170,180,255,.22)',font:'"IBM Plex Sans KR","Malgun Gothic",sans-serif',display:'Gugi,"IBM Plex Sans KR","Malgun Gothic",sans-serif',stroke:'#05040f',
+  exit:'#cfe0ff',zone:'#7fe0ff',orbit:'rgba(170,180,255,.22)',font:'"IBM Plex Sans KR","Malgun Gothic",sans-serif',display:'Orbit,"IBM Plex Sans KR","Malgun Gothic",sans-serif',stroke:'#05040f',
   marble:h=>hsl(h,88,66),label:h=>hsl(h,90,78)};
 const inkOf=m=>m.ink||m.color;
 /* ---------- space look: deep sky with parallax stars, nebulae and far planets; bumpers are planets,
