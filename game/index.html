@@ -138,7 +138,7 @@ textarea,input[type=text],input[type=number]{background:rgba(5,6,20,.7);border-r
 
 <aside class="dock" id="dock">
   <h1>구슬 복불복</h1>
-  <p class="ver">버전 18</p>
+  <p class="ver">버전 19</p>
   <form id="form" novalidate><!-- the game checks the entries itself; a hidden field must never block the start -->
     <div class="field">
       <span class="label" id="namesLabel">참가자</span>
@@ -155,7 +155,7 @@ textarea,input[type=text],input[type=number]{background:rgba(5,6,20,.7);border-r
           <button type="button" id="perUp" aria-label="구슬 늘리기">+</button>
         </div>
       </div>
-      <p class="hint">한 사람만 다르게 하려면 이름 뒤에 *3처럼 적으세요.</p>
+      <p class="hint">모든 참가자가 같은 수의 구슬을 받습니다.</p>
     </div>
     <fieldset>
       <legend>코스</legend>
@@ -386,7 +386,7 @@ class Sim{
       for(const z of c.zones) if(m.x>z.x0&&m.x<z.x1&&m.y>z.y0&&m.y<z.y1&&z.on(this.t)){m.vx+=z.ax*dt;m.vy+=z.ay*dt;}
       /* after three times a marble is only ever sent forward, so every race ends */
       if(!m.rank&&m.safe<=0) for(const h of c.holes){
-        const outs=m.eaten<3?h.outs:h.outs.filter(k=>c.exits[k].y>h.y); if(!outs.length) continue;
+        /* any hole can send a marble to any wormhole; after three trips only ones further down, so a race always ends */ const all=Object.keys(c.exits), outs=m.eaten<3?all:all.filter(k=>c.exits[k].y>h.y); if(!outs.length) continue;
         const dx=m.x-h.x, dy=m.y-h.y, d=Math.hypot(dx,dy);
         if(d>=h.reach) continue;
         if(d<h.r+.08){ m.eaten++; h.fed=.5; m.hole={h,t:0,a:Math.atan2(dy,dx),exit:c.exits[outs[Math.floor(rng()*outs.length)]]}; m.vx=m.vy=0; m.trail=[]; this.on('eat',m); break; }
@@ -484,8 +484,7 @@ function roster(){
   const people=new Map();
   for(const raw of store.names.split(/[\n,，]+/)){
     const t=raw.trim(); if(!t) continue;
-    const k=t.match(/^(.*?)\s*[*×]\s*(\d+)$/), name=(k?k[1]:t).trim(); if(!name) continue;
-    people.set(name,(people.get(name)||0)+(k?+k[2]:store.per));
+    people.set(t,store.per); /* everyone gets the same number of marbles; a repeated name is one person */
   }
   for(const [n,c] of people) if(!c) people.delete(n);
   const list=[...people], total=list.reduce((s,p)=>s+p[1],0), out=[];
@@ -539,7 +538,7 @@ function dropName(li,back){
 }
 function fillNames(){ namesBox.replaceChildren(); const list=store.names.split(/[\n,，]+/).map(t=>t.trim()).filter(Boolean).slice(0,MAX); for(const t of list) addName(t); while(nameInputs().length<2) addName(); }
 function dotNames(r){ const col=new Map(r.marbles.map(m=>[m.name,m.color]));
-  for(const inp of nameInputs()){ const t=inp.value.trim(), k=t.match(/^(.*?)\s*[*×]\s*(\d+)$/); inp.parentNode.querySelector('.dot').style.background=col.get((k?k[1]:t).trim())||'transparent'; } }
+  for(const inp of nameInputs()){ inp.parentNode.querySelector('.dot').style.background=col.get(inp.value.trim())||'transparent'; } }
 function fill(){
   fillNames(); $('stake').value=store.stake; $('nth').value=store.nth; $('shock').checked=store.shock; $('record').checked=store.record;
   document.querySelector(`[name=rule][value=${store.rule}]`).checked=true; document.querySelector(`[name=course][value=${store.course}]`).checked=true; $('sound').setAttribute('aria-pressed',store.sound); drawLog();
