@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>구슬 복불복</title>
 <meta name="description" content="이름이 붙은 구슬을 네온 코스에 굴려 당첨자를 뽑는 복불복 게임. 블랙홀, 범퍼, 갈림길, 망치, 점프대, 셔터가 있는 긴 코스와 짧은 기본 코스를 고를 수 있다. 참가자와 구슬 수, 당첨 순위를 정하고 시작하면 실시간 순위와 중계 자막이 나온다. 검은 화면에 청록색 네온 선, 왼쪽 미니맵. 마블 룰렛, 구슬 룰렛, 핀볼, 제비뽑기, 커피 내기, marble roulette, random picker.">
@@ -108,11 +109,11 @@ form .go{position:sticky;bottom:-24px;z-index:1}
 
 <aside class="dock" id="dock">
   <h1>구슬 복불복</h1>
-  <p class="ver">버전 12</p>
+  <p class="ver">버전 13</p>
   <form id="form">
     <div class="field">
       <label for="names">참가자</label>
-      <textarea id="names" spellcheck="false" autocomplete="off" placeholder="한 줄에 한 명씩 적어주세요"></textarea>
+      <textarea id="names" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="한 줄에 한 명씩 적어주세요"></textarea>
       <p class="hint" id="count" aria-live="polite"></p>
     </div>
     <div class="field">
@@ -431,7 +432,18 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY='marble-bokbulbok-v1', MAX=100, DT=1/240;
 const FRUIT='사과\n포도\n딸기\n수박\n참외';
 const store={course:'wild',names:FRUIT,per:2,rule:'last',nth:3,count:1,stake:'',shock:true,sound:true,record:true,log:[]};
-try{Object.assign(store,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch{}
+/* saved settings come back only as known keys of the right type and size, so a damaged or tampered save cannot break the page */
+function clean(d){ const o={}; if(!d||typeof d!=='object'||Array.isArray(d)) return o;
+  const str=(k,max)=>{ if(typeof d[k]==='string') o[k]=d[k].slice(0,max); };
+  str('names',2000); str('stake',30);
+  if(d.course==='wild'||d.course==='classic') o.course=d.course;
+  if(d.rule==='last'||d.rule==='first'||d.rule==='nth') o.rule=d.rule;
+  for(const [k,lo,hi] of [['per',1,10],['nth',1,MAX],['count',1,MAX]]) if(Number.isFinite(d[k])) o[k]=Math.min(hi,Math.max(lo,Math.round(d[k])));
+  for(const k of ['shock','sound','record']) if(typeof d[k]==='boolean') o[k]=d[k];
+  if(Array.isArray(d.log)) o.log=d.log.filter(g=>g&&typeof g==='object'&&typeof g.name==='string'&&Number.isFinite(g.t)).slice(0,200)
+    .map(g=>({t:g.t,name:g.name.slice(0,40),stake:typeof g.stake==='string'?g.stake.slice(0,30):''}));
+  return o; }
+try{Object.assign(store,clean(JSON.parse(localStorage.getItem(KEY)||'{}')));}catch{}
 /* an earlier example list, left in saved settings, is replaced */
 if([...String(store.names)].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7)===1704687165) store.names=FRUIT;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));}catch{}};
@@ -820,7 +832,7 @@ cv.addEventListener('pointerup',e=>{ if(e.pointerType!=='mouse') peek=null; });
 addEventListener('resize',size);
 document.addEventListener('visibilitychange',()=>{ if(snd) document.hidden?snd.ac.suspend():snd.ac.resume().catch(()=>{}); });
 
-function boot(d){ if(d&&d.store) Object.assign(store,d.store); size(); fill(); refresh(); requestAnimationFrame(loop); }
+function boot(d){ if(d&&d.store) Object.assign(store,clean(d.store)); size(); fill(); refresh(); requestAnimationFrame(loop); }
 window.claude?.hot?.snapshot?.(()=>({store}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 </script>
