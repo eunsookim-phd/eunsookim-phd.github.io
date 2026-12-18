@@ -54,6 +54,15 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .step output{min-width:34px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
 .nth{display:flex;align-items:center;gap:8px;margin-top:8px}
 .nth input{width:84px}
+.names{list-style:none;margin:0;padding:0 2px 0 0;display:grid;gap:6px;max-height:300px;overflow-y:auto}
+.names li{display:flex;align-items:center;gap:8px}
+.names .dot{flex:none;width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:transparent;box-shadow:inset -2px -3px 4px rgba(0,0,10,.45)}
+.names input{flex:1;min-width:0}
+.names .del{flex:none;width:40px;height:42px;background:none;border:1px solid var(--line);border-radius:8px;color:var(--dim);font-size:20px;line-height:1}
+.names .del:hover{color:var(--warn);border-color:var(--warn)}
+.add{width:100%;padding:9px;background:none;border:1px dashed var(--line);border-radius:8px;color:var(--tube)}
+.add:hover{border-color:var(--neon);color:var(--neon)}
+.add:disabled{color:var(--dim);cursor:not-allowed}
 .check{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .check input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--neon);flex:none}
 .check .hint{display:block;font-weight:400}
@@ -97,7 +106,7 @@ form .go{position:sticky;bottom:-24px;z-index:1}
   .dock{top:36%;left:0;width:auto;border-left:0;border-top:2px solid var(--tube);padding:18px 18px 24px}
   .racing .dock{transform:translateY(calc(100% + 30px))}
   h1{font-size:27px;margin-bottom:16px}
-  textarea{height:156px}
+  .names{max-height:34vh}
   .result{padding:80px 18px 20px;gap:16px}
 }
 @media (prefers-reduced-motion:reduce){.dock{transition:none}.result{animation:none}}
@@ -129,11 +138,12 @@ textarea,input[type=text],input[type=number]{background:rgba(5,6,20,.7);border-r
 
 <aside class="dock" id="dock">
   <h1>구슬 복불복</h1>
-  <p class="ver">버전 17</p>
+  <p class="ver">버전 18</p>
   <form id="form" novalidate><!-- the game checks the entries itself; a hidden field must never block the start -->
     <div class="field">
-      <label for="names">참가자</label>
-      <textarea id="names" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="한 줄에 한 명씩 적어주세요"></textarea>
+      <span class="label" id="namesLabel">참가자</span>
+      <ol class="names" id="names" aria-labelledby="namesLabel"></ol>
+      <button type="button" class="add" id="addName">+ 참가자 추가</button>
       <p class="hint" id="count" aria-live="polite"></p>
     </div>
     <div class="field">
@@ -456,7 +466,7 @@ const store={course:'wild',names:FRUIT,per:2,rule:'last',nth:3,count:1,stake:'',
 /* saved settings come back only as known keys of the right type and size, so a damaged or tampered save cannot break the page */
 function clean(d){ const o={}; if(!d||typeof d!=='object'||Array.isArray(d)) return o;
   const str=(k,max)=>{ if(typeof d[k]==='string') o[k]=d[k].slice(0,max); };
-  str('names',2000); str('stake',30);
+  str('names',4200); str('stake',30);
   if(d.course==='wild'||d.course==='classic') o.course=d.course;
   if(d.rule==='last'||d.rule==='first'||d.rule==='nth') o.rule=d.rule;
   for(const [k,lo,hi] of [['per',1,10],['nth',1,MAX],['count',1,MAX]]) if(Number.isFinite(d[k])) o[k]=Math.min(hi,Math.max(lo,Math.round(d[k])));
@@ -504,14 +514,34 @@ function refresh(){
   const r=roster(), bad=r.people<2?'두 명 이상 적어주세요.':r.total>MAX?`구슬은 모두 ${MAX}개까지 굴릴 수 있어요. 지금은 ${r.total}개입니다.`:'';
   $('count').className='hint'+(bad?' bad':'');
   $('count').textContent=bad||`${r.people}명, 구슬 ${r.total}개`;
-  $('go').disabled=!!bad; $('per').textContent=store.per; $('nthBox').hidden=store.rule!=='nth'; $('nth').max=r.total||1;
+  dotNames(r); $('go').disabled=!!bad; $('per').textContent=store.per; $('nthBox').hidden=store.rule!=='nth'; $('nth').max=r.total||1;
   store.count=Math.max(1,Math.min(store.count|0,Math.max(1,r.total-1))); $('cnt').textContent=store.count; $('ruleHint').textContent=r.total>1?ruleText(r.total):'';
   $('courseHint').textContent=store.course==='wild'?'블랙홀과 함정이 있는 긴 코스. 보통 1분 30초 안팎입니다.':'장애물이 적은 짧은 코스. 보통 50초 안팎입니다.';
   if(phase==='setup'){ sim=new Sim(r.marbles,{course:store.course,shock:store.shock}); total=r.total; }
   save(); return !bad;
 }
+/* one box per name. store.names keeps them one per line, as before */
+const namesBox=$('names'), nameInputs=()=>[...namesBox.querySelectorAll('input')];
+function syncNames(){ store.names=nameInputs().map(i=>i.value.replace(/[\r\n]+/g,' ')).join('\n'); refresh(); }
+function relabel(){ nameInputs().forEach((inp,i)=>{ inp.setAttribute('aria-label',`참가자 ${i+1}`); inp.parentNode.querySelector('.del').setAttribute('aria-label',`참가자 ${i+1} 지우기`); }); $('addName').disabled=nameInputs().length>=MAX; }
+function addName(value='',after=null,focus=false){
+  if(nameInputs().length>=MAX) return null;
+  const li=document.createElement('li'), dot=document.createElement('span'), inp=document.createElement('input'), del=document.createElement('button');
+  dot.className='dot'; dot.setAttribute('aria-hidden','true');
+  inp.type='text'; inp.maxLength=40; inp.value=value; inp.spellcheck=false; inp.autocomplete='off'; inp.enterKeyHint='next'; inp.placeholder='이름';
+  del.type='button'; del.className='del'; del.textContent='×';
+  li.append(dot,inp,del); if(after) after.after(li); else namesBox.append(li);
+  relabel(); if(focus){ inp.focus(); li.scrollIntoView({block:'nearest'}); } return inp;
+}
+function dropName(li,back){
+  const i=[...namesBox.children].indexOf(li); li.remove(); if(!namesBox.children.length) addName();
+  relabel(); const rows=namesBox.children; rows[Math.max(0,Math.min(rows.length-1,back?i-1:i))].querySelector('input').focus(); syncNames();
+}
+function fillNames(){ namesBox.replaceChildren(); const list=store.names.split(/[\n,，]+/).map(t=>t.trim()).filter(Boolean).slice(0,MAX); for(const t of list) addName(t); while(nameInputs().length<2) addName(); }
+function dotNames(r){ const col=new Map(r.marbles.map(m=>[m.name,m.color]));
+  for(const inp of nameInputs()){ const t=inp.value.trim(), k=t.match(/^(.*?)\s*[*×]\s*(\d+)$/); inp.parentNode.querySelector('.dot').style.background=col.get((k?k[1]:t).trim())||'transparent'; } }
 function fill(){
-  $('names').value=store.names; $('stake').value=store.stake; $('nth').value=store.nth; $('shock').checked=store.shock; $('record').checked=store.record;
+  fillNames(); $('stake').value=store.stake; $('nth').value=store.nth; $('shock').checked=store.shock; $('record').checked=store.record;
   document.querySelector(`[name=rule][value=${store.rule}]`).checked=true; document.querySelector(`[name=course][value=${store.course}]`).checked=true; $('sound').setAttribute('aria-pressed',store.sound); drawLog();
 }
 function start(){
@@ -929,7 +959,16 @@ function loop(now){ const dt=Math.min(.05,(now-prev)/1000||0); prev=now; advance
 
 /* ---------- controls ---------- */
 $('form').addEventListener('submit',e=>{e.preventDefault();start();});
-$('names').addEventListener('input',e=>{store.names=e.target.value;refresh();});
+namesBox.addEventListener('input',syncNames);
+namesBox.addEventListener('click',e=>{ const b=e.target.closest('.del'); if(b) dropName(b.parentNode,false); });
+namesBox.addEventListener('keydown',e=>{ const inp=e.target; if(inp.tagName!=='INPUT'||e.isComposing||e.keyCode===229) return;
+  if(e.key==='Enter'){ e.preventDefault(); addName('',inp.parentNode,true); syncNames(); }
+  else if(e.key==='Backspace'&&!inp.value&&nameInputs().length>1){ e.preventDefault(); dropName(inp.parentNode,true); } });
+/* a pasted list fills one box per name */
+namesBox.addEventListener('paste',e=>{ const inp=e.target, text=e.clipboardData?.getData('text')||''; if(inp.tagName!=='INPUT'||!/[\n,，]/.test(text)) return;
+  e.preventDefault(); const list=text.split(/[\r\n,，]+/).map(t=>t.trim()).filter(Boolean); if(!list.length) return;
+  inp.value=(inp.value+list.shift()).slice(0,40); let at=inp.parentNode, last=inp; for(const t of list){ const n=addName(t.slice(0,40),at); if(!n) break; at=n.parentNode; last=n; } last.focus(); syncNames(); });
+$('addName').addEventListener('click',()=>{ addName('',null,true); syncNames(); });
 $('stake').addEventListener('input',e=>{store.stake=e.target.value;save();});
 $('perDown').onclick=()=>{store.per=Math.max(1,store.per-1);refresh();};
 $('perUp').onclick=()=>{store.per=Math.min(10,store.per+1);refresh();};
